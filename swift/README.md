@@ -78,7 +78,7 @@ is left alone, and BBC iPlayer's CDN accepts the real TCP stack (it renders full
 the userspace tunnel never got past the page's HTML).
 
 - The code is **shared with the Go app**: `internal/kernelvpn` (moved out of the Go
-  app's `package main`; `vpn_kernel_darwin.go` is now a thin wrapper and the Go app's
+  app's `package main`; `vpn_kernel.go` is now a thin wrapper and the Go app's
   tests still pass). `swift/vpn/export` calls it on macOS (`backend_macos.go`).
 - `vpnhelper` (built by `swift/vpn/build.sh` into `swift/build/vpnhelper`, universal) is
   copied into `TV View.app/Contents/MacOS/` and signed with the app (a `copyFiles`

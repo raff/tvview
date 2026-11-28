@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Command vpnhelper is tvview's privileged half of its VPN tunnels: the only
 // part of the app that ever runs as root, and it does exactly one thing.
 //

@@ -76,10 +76,9 @@ type Channel struct {
 }
 
 // VPNConfig maps each VPN region to the wireguard config file that raises
-// its tunnel. See vpn_wireproxy_darwin.go: each tunnel is a userspace
-// WireGuard client (via the embedded wireproxy library) exposed only as a
-// local SOCKS5 proxy that this app's WKWebViews are pointed at — no root,
-// no system routes.
+// its tunnel. See vpn.go: each tunnel is a WireGuard interface of its own,
+// exposed only as a local SOCKS5 proxy that this app's web view is pointed at —
+// no system-wide routes.
 type VPNConfig struct {
 	// Tunnels maps a region name (matched against Channel.Region) to a
 	// wireguard .conf file — the same [Interface]/[Peer] file downloaded
@@ -172,9 +171,17 @@ func LoadConfig(path string) (*Config, error) {
 
 // userConfigDir is where a user's own config lives, or "" when not even the
 // home directory can be determined. XDG rather than ~/Library/Application
-// Support: this is a config file people are meant to open in an editor.
+// Support: this is a config file people are meant to open in an editor. Windows
+// has no such habit to follow, so there it is %APPDATA%\tvview.
 func userConfigDir() string {
 	dir := os.Getenv("XDG_CONFIG_HOME")
+	if dir == "" && runtime.GOOS == "windows" {
+		appData, err := os.UserConfigDir()
+		if err != nil {
+			return ""
+		}
+		dir = appData
+	}
 	if dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {

@@ -21,14 +21,33 @@ MIN_MACOS   := 14.0
 VERSION     := $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0)
 
 LDFLAGS := -s -w
+DIST    := dist
 
-.PHONY: all build app universal run install install-vpn-helper uninstall-vpn-helper config diff-config edit-config clean test swift-gen swift-vpn swift-test swift-mac swift-ios swift-run swift-release swift-install swift-clean ios-devices ios-device-build ios-install ios-device-run ios-logs
+.PHONY: all build windows windows-amd64 windows-arm64 app universal run install install-vpn-helper uninstall-vpn-helper config diff-config edit-config clean test swift-gen swift-vpn swift-test swift-mac swift-ios swift-run swift-release swift-install swift-clean ios-devices ios-device-build ios-install ios-device-run ios-logs
 
 all: build
 
 build:
 	$(GO) build -ldflags '$(LDFLAGS)' -o $(BINARY) .
 	$(GO) build -ldflags '$(LDFLAGS)' -o $(HELPER) ./cmd/vpnhelper
+
+## windows: cross-compile for Windows, 64-bit Intel and ARM, into
+## dist/windows-<arch>/ and a zip of each. The files in a folder ship together:
+## vpnhelper.exe and wintun.dll must sit next to tvview.exe. Needs no Windows
+## machine or C toolchain, only llvm-windres (brew install llvm) for the icon,
+## version information and manifest. windowsgui keeps console windows from
+## appearing.
+windows: windows-amd64 windows-arm64
+
+windows-amd64 windows-arm64: windows-%:
+	rm -rf $(DIST)/$@ $(DIST)/$(BINARY)-$@.zip
+	mkdir -p $(DIST)/$@
+	windows/resources.sh $*
+	CGO_ENABLED=0 GOOS=windows GOARCH=$* $(GO) build -ldflags '$(LDFLAGS) -H windowsgui' -o $(DIST)/$@/$(BINARY).exe .
+	CGO_ENABLED=0 GOOS=windows GOARCH=$* $(GO) build -ldflags '$(LDFLAGS) -H windowsgui' -o $(DIST)/$@/$(HELPER).exe ./cmd/vpnhelper
+	cp windows/$*/wintun.dll windows/wintun-LICENSE.txt $(DIST)/$@/
+	cd $(DIST) && zip -qr $(BINARY)-$@.zip $@
+	@echo "built $(DIST)/$@ and $(DIST)/$(BINARY)-$@.zip ($(VERSION))"
 
 ## app: bundle for this machine's architecture.
 app: build
@@ -203,7 +222,12 @@ swift-install: swift-release
 swift-clean:
 	rm -rf $(SWIFT_DIR)/build $(SWIFT_DIR)/TVCore/.build $(SWIFT_DIR)/TVView.xcodeproj
 
+swift-cleanapp:
+	find $(SWIFT_DIR)/build -name "*.app" -exec rm -rf "{}" \;
+
 clean:
+	rm -rf $(DIST)
+	rm -f *.syso cmd/vpnhelper/*.syso
 	rm -rf $(APP) $(BINARY) $(BINARY)-amd64 $(BINARY)-arm64 $(BINARY)-universal
 	rm -rf $(HELPER) $(HELPER)-amd64 $(HELPER)-arm64 $(HELPER)-universal
 

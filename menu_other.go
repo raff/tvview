@@ -21,6 +21,9 @@ func refreshChannelsMenu(*app) {}
 // platforms the way NSWindow's view tree lets us find the WKWebView.
 func (*app) setUserAgent(string) bool { return false }
 
+// blackBackground is a no-op off macOS, for the same reason as setUserAgent.
+func (*app) blackBackground() {}
+
 // hostWebView is a no-op off macOS. The contentView problem it solves is
 // specific to how WebKit takes an element fullscreen on the Mac.
 func (*app) hostWebView() bool { return false }

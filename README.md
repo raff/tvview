@@ -28,6 +28,8 @@ go build .
 ```
 
 On Windows, build with `-ldflags="-H windowsgui"` to suppress the console window.
+VPN channels also need two more files beside the exe, so prefer `make windows`
+(below).
 
 Prebuilt native webview libraries for macOS, Linux and Windows (amd64/arm64) are
 embedded in the binary, so there is nothing else to install or ship.
@@ -55,6 +57,52 @@ each slice has to be a finished binary carrying its own.
 
 Both targets ad-hoc sign the result (`codesign --sign -`), which is enough to run
 it here. Distributing to other Macs still needs a Developer ID and notarisation.
+
+### Windows
+
+```bash
+brew install llvm    # once, for llvm-windres
+make windows         # from macOS or Linux; no Windows machine or C toolchain needed
+```
+
+This writes `dist/windows-amd64/` and `dist/windows-arm64/`, and a zip of each:
+
+| File | |
+| ---- | - |
+| `tvview.exe` | the app |
+| `vpnhelper.exe` | raises VPN tunnels; the only part that runs as administrator |
+| `wintun.dll` | the virtual network adapter driver `vpnhelper.exe` loads |
+| `wintun-LICENSE.txt` | its license, which has to travel with it |
+
+Unzip the whole folder and keep the files together; `wintun.dll` is only looked
+for beside the exe. Put it somewhere other programs cannot write to, since
+`vpnhelper.exe` runs elevated. The machine needs the
+[WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/),
+which Windows 11 includes. The vendored `windows/<arch>/wintun.dll` files are the
+official 0.14.1 builds from [wintun.net](https://www.wintun.net/).
+
+Both exes carry an icon, version information and a manifest (the helper's asks
+for administrator rights), made by `windows/resources.sh` from `windows/*.in`
+and `windows/tvview.ico`. The `.ico` holds the same picture as `icon.icns`;
+replacing one does not update the other.
+
+The exes are not code signed, so SmartScreen warns about them and a virus
+scanner may flag them. The version information does not prevent that. If
+Microsoft Defender calls one a threat and you built it yourself, you can
+[submit it as a false positive](https://www.microsoft.com/en-us/wdsi/filesubmission);
+that covers the build you submit. Signing with a trusted certificate is the
+lasting fix.
+
+Differences from the Mac:
+
+- The config is `%APPDATA%\tvview\channels.yaml`, with WireGuard files in
+  `%APPDATA%\tvview\wireguard\`. A first run writes a default config whose
+  regions are waiting for `IT.conf` and `UK.conf` there.
+- No menubar, two-press quit, frozen-page recovery or custom user agent. **F9**
+  opens the sidebar, and its footer button opens the settings.
+- Run one instance at a time.
+- Errors that stop the app at startup go to a console it does not have. If it
+  exits at once, build without `-H windowsgui` and run it from a terminal.
 
 ### Flags
 
@@ -324,6 +372,28 @@ terminal, to install it). After that, tvview elevates it via passwordless
 installed (or stops matching, e.g. after moving the app), it silently falls
 back to the `osascript` dialog above, so this is purely optional. `make
 uninstall-vpn-helper` removes the rule.
+
+#### On Windows
+
+The same shape, with different parts. Each region gets a
+[Wintun](https://www.wintun.net/) adapter (`TVView-IT`) with a default route of
+its own and a very high metric, so Windows never prefers it; only sockets that
+tvview binds to the adapter (`IP_UNICAST_IF`) use it. The approach comes from
+`vpnproxy`.
+
+An adapter cannot be handed from one process to another, so `vpnhelper.exe` does
+not exit: it runs the WireGuard device, elevated, for as long as tvview holds a
+loopback connection to it open, and takes the adapter down when that closes,
+however tvview ended. The proxy that carries the traffic runs in tvview,
+unelevated. Expect one UAC prompt per region in each launch; there is no
+equivalent of `make install-vpn-helper`.
+
+WebView2 takes a proxy only when it is created, as a browser argument. With a
+`vpn` block in the config, tvview starts a local SOCKS5 proxy of its own, names
+it in `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and switches where that proxy
+forwards as you change channel (`proxyswitch.go`). If the web view never
+connects to it, a region channel is refused with an error and not loaded
+unrouted.
 
 #### Why WireGuard and not IKEv2
 
@@ -715,13 +785,17 @@ click ──▶ window.wvSelect(url) ──▶ Go: store current, Dispatch ─�
 | `webprocess_darwin.go` | Frozen-page watchdog: ends a wedged web process and reloads |
 | `useragent_darwin.go` | `-setCustomUserAgent:` on the `WKWebView`             |
 | `fullscreen_darwin.go` | The container that lets the web view survive fullscreen |
-| `menu_other.go` | Deliberate no-ops elsewhere                                 |
-| `vpn_wireproxy_darwin.go` | `vpnManager`: one WireGuard tunnel per region, lazily raised and kept resident |
-| `vpn_kernel_darwin.go` | The Go app's view of the kernel tunnel: a thin wrapper over `internal/kernelvpn` that `vpn_wireproxy_darwin.go` calls into (and that tests replace with a fake) |
-| `internal/kernelvpn/` | The kernel-tunnel backend itself, shared with the Swift app's library: raises the interface via `vpnhelper`, scopes tvview's own sockets to it (`IP_BOUND_IF`), and resolves DNS through it |
+| `menu_other.go` | Deliberate no-ops off macOS                                 |
+| `vpn.go` | `vpnManager`: one WireGuard tunnel per region, lazily raised and kept resident |
+| `vpn_kernel.go` | The Go app's view of the kernel tunnel: a thin wrapper over `internal/kernelvpn` that tests replace with a fake |
+| `internal/kernelvpn/` | The kernel-tunnel backend, shared with the Swift app's library: raises the interface via `vpnhelper`, binds tvview's own sockets to it, and resolves DNS through it. One file per platform |
 | `vpn_proxy_darwin.go` | Points `WKWebsiteDataStore`'s `proxyConfigurations` at a tunnel's local SOCKS5 port |
-| `cmd/vpnhelper/main.go` | The one privileged binary: raises and configures a real kernel interface, hands it off, exits |
-| `Makefile`      | Builds `TVView.app`, thin or universal, `vpnhelper` included  |
+| `vpn_proxy_windows.go`, `proxyswitch.go` | Windows: the fixed proxy WebView2 is given, and its switching between tunnels |
+| `vpn_other.go` | Elsewhere: VPN channels report that they are unsupported |
+| `config_windows.go` | Windows: the built-in config's regions wait for files under `%APPDATA%` |
+| `cmd/vpnhelper/` | The one privileged binary. macOS: raises a kernel interface, hands it off, exits. Windows: raises a Wintun adapter and runs the tunnel until tvview lets go |
+| `windows/` | `wintun.dll` for each architecture and its license; the icon, manifest and version resources of the exes |
+| `Makefile`      | Builds `TVView.app`, thin or universal, `vpnhelper` included, and the Windows folders |
 | `scripts/install-vpn-helper.sh` | Optional: sudoers.d rule so `vpnhelper` elevates passwordlessly instead of prompting via `osascript` (see [The privileged helper](#the-privileged-helper)) |
 
 ### Bindings exposed to the page

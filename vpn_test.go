@@ -1,5 +1,3 @@
-//go:build darwin
-
 package main
 
 import (
@@ -8,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 )
 
 // testWireguardConf is a syntactically valid but unreachable wireguard
@@ -126,6 +125,41 @@ func TestVPNEnsureUnknownRegion(t *testing.T) {
 
 	if err := m.Ensure("UK"); err == nil {
 		t.Fatalf("Ensure(UK) with no matching tunnel: want error, got nil")
+	}
+}
+
+// The UI thread asks for the current region while a tunnel is still waiting on
+// the administrator prompt.
+func TestVPNCurrentDoesNotWaitForEnsure(t *testing.T) {
+	m := newTestVPN(t, map[string]string{"IT": writeTestConf(t)})
+
+	raising, release := make(chan struct{}), make(chan struct{})
+	raise := raiseKernelTunnel
+	raiseKernelTunnel = func(path string) (*regionTunnelKernel, error) {
+		close(raising)
+		<-release
+		return raise(path)
+	}
+	t.Cleanup(func() { raiseKernelTunnel = raise })
+
+	done := make(chan error)
+	go func() { done <- m.Ensure("IT") }()
+	<-raising
+
+	got := make(chan string)
+	go func() { got <- m.Current() }()
+	select {
+	case region := <-got:
+		if region != "" {
+			t.Errorf("Current() = %q before the tunnel is up", region)
+		}
+	case <-time.After(time.Second):
+		t.Error("Current() blocked while a tunnel was being raised")
+	}
+
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatalf("Ensure(IT): %v", err)
 	}
 }
 

@@ -70,6 +70,12 @@ func main() {
 		}
 	}
 
+	// Must precede New: on Windows the web view takes its proxy only as it is
+	// created.
+	if err := prepareWebViewProxy(cfg.VPN); err != nil {
+		log.Fatal("tvview: ", err)
+	}
+
 	w := webview.New(*debug)
 	defer w.Destroy()
 
@@ -193,6 +199,9 @@ func (a *app) inject(splash bool) error {
 	a.w.Init(hideJS)
 	a.w.Init(splashJS)
 	a.w.Init(settingsJS)
+	if js := proxyProbeScript(a.cfg.VPN); js != "" {
+		a.w.Init(js)
+	}
 	return nil
 }
 

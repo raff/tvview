@@ -82,6 +82,11 @@ func initProxyAPI() error {
 	return proxyAPIErr
 }
 
+// prepareWebViewProxy and proxyProbeScript have nothing to do here: the proxy
+// of a WKWebView's data store can be set, and changed, at any time.
+func prepareWebViewProxy(*VPNConfig) error { return nil }
+func proxyProbeScript(*VPNConfig) string   { return "" }
+
 func defaultDataStore() objc.ID {
 	class := objc.GetClass("WKWebsiteDataStore")
 	return objc.Send[objc.ID](objc.ID(class), selDefaultDataStore)
