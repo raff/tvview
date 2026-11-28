@@ -1,0 +1,33 @@
+{
+  "RT_GROUP_ICON": {
+    "#32512": {
+      "0409": "tvview.ico"
+    }
+  },
+  "RT_MANIFEST": {
+    "#1": {
+      "0409": "app.manifest"
+    }
+  },
+  "RT_VERSION": {
+    "#1": {
+      "0409": {
+        "fixed": {
+          "file_version": "@NUMERIC@",
+          "product_version": "@NUMERIC@"
+        },
+        "info": {
+          "0409": {
+            "CompanyName": "github.com/raff/tvview",
+            "FileDescription": "@DESCRIPTION@",
+            "FileVersion": "@VERSION@",
+            "InternalName": "@NAME@",
+            "OriginalFilename": "@NAME@.exe",
+            "ProductName": "TV View",
+            "ProductVersion": "@VERSION@"
+          }
+        }
+      }
+    }
+  }
+}

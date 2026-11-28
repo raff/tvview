@@ -34,9 +34,8 @@ build:
 ## windows: cross-compile for Windows, 64-bit Intel and ARM, into
 ## dist/windows-<arch>/ and a zip of each. The files in a folder ship together:
 ## vpnhelper.exe and wintun.dll must sit next to tvview.exe. Needs no Windows
-## machine or C toolchain, only llvm-windres (brew install llvm) for the icon,
-## version information and manifest. windowsgui keeps console windows from
-## appearing.
+## machine or C toolchain: go-winres, a tool in go.mod, adds the icon, version
+## information and manifest. windowsgui keeps console windows from appearing.
 windows: windows-amd64 windows-arm64
 
 windows-amd64 windows-arm64: windows-%:

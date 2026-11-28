@@ -61,7 +61,6 @@ it here. Distributing to other Macs still needs a Developer ID and notarisation.
 ### Windows
 
 ```bash
-brew install llvm    # once, for llvm-windres
 make windows         # from macOS or Linux; no Windows machine or C toolchain needed
 ```
 
@@ -83,7 +82,8 @@ official 0.14.1 builds from [wintun.net](https://www.wintun.net/).
 
 Both exes carry an icon, version information and a manifest (the helper's asks
 for administrator rights), made by `windows/resources.sh` from `windows/*.in`
-and `windows/tvview.ico`. The `.ico` holds the same picture as `icon.icns`;
+and `windows/tvview.ico` using [go-winres](https://github.com/tc-hib/go-winres),
+a tool dependency in `go.mod`. The `.ico` holds the same picture as `icon.icns`;
 replacing one does not update the other.
 
 The exes are not code signed, so SmartScreen warns about them and a virus
